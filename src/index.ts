@@ -219,7 +219,16 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
 
   // Serve landing page from public/
   const publicDir = join(fileURLToPath(new URL(".", import.meta.url)), "../public");
-  app.register(fastifyStatic, { root: publicDir, prefix: "/", decorateReply: false });
+  await app.register(fastifyStatic, { 
+    root: publicDir, 
+    prefix: "/public/",
+    decorateReply: false 
+  });
+  
+  // Serve index.html at root
+  app.get("/", async (request, reply) => {
+    return reply.sendFile("index.html", publicDir);
+  });
 
   /**
    * GET /api/state?phone=+234...
