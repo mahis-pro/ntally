@@ -1,0 +1,309 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1. Init npm project, strict tsconfig, vitest, folder structure per design Component map; `src/config.ts` env parsing (fail fast on missing vars per DB_DRIVER), `.env.example`.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799923931
+      },
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799935555
+      },
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796800221374
+      }
+    ],
+    "1.2. `src/types.ts` Zod schemas (OutboundMessage, ActionButton, ListRow, ListSection); `src/index.ts` Fastify with `/health`. Tests: valid/invalid OutboundMessage; config fail-fast. Demo: `npm run dev` serves /health.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924239
+      },
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796800228938
+      },
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796800597955
+      }
+    ],
+    "2.1. `src/db/repository.ts`: StoreRepository interface + SqliteRepository covering all 7 tables (in-memory compatible).": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924413
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796800736719
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796801146162
+      }
+    ],
+    "2.2. `src/db/seed.ts` auto-seed on empty boot (merchant, 15 SKUs, 2 credit entries per PRD section 5). Tests: seed counts; atomic sale commit decrements stock and rejects insufficient stock; low-stock query. Demo: console dump of catalogue + ledger.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924578
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796801154988
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796801623823
+      }
+    ],
+    "3.1. `src/router/actionRouter.ts`: all Action IDs (MENU_*, SALE_NEW, CREDIT_NEW, CREDIT_SETTLE/REMIND:{id}, EXPENSE_NEW, STOCK_VIEW:{sku}); session steps STEP_*; one leading question per turn with 2-3 buttons; `onFreeText` injection point (stub).": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924773
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796801630263
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796802013903
+      }
+    ],
+    "3.2. Tests: scripted CREDIT_NEW flow and menu flow; assert draft_payload transitions. Demo: CLI harness `npm run chat`.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924846
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796802022415
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796802368543
+      }
+    ],
+    "4.1. `POST /api/chat` (text/buttonId/voicePath/imageBase64 -> OutboundMessage) and `GET /api/state` snapshot. Tests: menu round-trip; sale reflected in state. Demo: curl menu -> log sale -> DB updated.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924914
+      },
+      {
+        "executionId": "01c84a8d-69da-412f-874d-f7ec7c6984d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796802385795
+      },
+      {
+        "executionId": "33223eda-c0bf-4b43-bdb4-86773c9fa0d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796818660749
+      }
+    ],
+    "5.1. `src/services/salesService.ts`: `commitSale(items, paymentType, debtorName?)` single transaction; CREDIT sale upserts matching open ledger entry; low-stock alert + supplier restock draft once per crossing (low_stock_alerted flag, reset on restock). Tests: multi-item totals, credit ledger amount equals sale total, insufficient stock rejects whole sale, alert fires once. Demo: mixed cash+credit sale via /api/chat.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799924979
+      },
+      {
+        "executionId": "33223eda-c0bf-4b43-bdb4-86773c9fa0d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796818683099
+      },
+      {
+        "executionId": "ce0dbef1-9a20-4242-8478-6c19f5f7fb30",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796819954825
+      },
+      {
+        "executionId": "ce0dbef1-9a20-4242-8478-6c19f5f7fb30",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796822648613
+      }
+    ],
+    "6.1. `src/services/creditService.ts`: create/settle/list open debts; reminder templates in yoruba/hausa/pidgin/english with exact balance; in-window reply or forwardable text only. Tests: settle removes from totals; all 4 reminders contain exact amount + name. Demo: record, remind, settle.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925082
+      },
+      {
+        "executionId": "33223eda-c0bf-4b43-bdb4-86773c9fa0d7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796818696546
+      },
+      {
+        "executionId": "ce0dbef1-9a20-4242-8478-6c19f5f7fb30",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796822649550
+      }
+    ],
+    "7.1. `src/services/expenseService.ts` + `briefService.ts`: tally = sales count/revenue, expenses, profit, top 3 items, low stock, open credit, credit due tomorrow; MENU_TALLY trigger; optional node-cron 19:30 WAT gated on merchant activity that day. Tests: seeded day yields correct profit; brief contains all sections. Demo: log sales/expenses, tap tally.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925171
+      },
+      {
+        "executionId": "ce0dbef1-9a20-4242-8478-6c19f5f7fb30",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796822658161
+      },
+      {
+        "executionId": "5b8cfe6e-d5c3-4514-8251-026e04d79892",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796823354263
+      }
+    ],
+    "8.1. `src/ai/orchestrator.ts` (@google/genai): system prompt + tool functions (prepare_sale_draft, ask_leading_question, prepare_product_upsert, create_credit_entry, settle_credit_entry); Pidgin/Yoruba/Hausa parsing; .ogg transcription; photo extraction to confirm card; degrade to button flows on API error. Tests (mocked SDK): pidgin sale -> correct tool args; ambiguous item -> one leading question; degraded mode serves menus. Demo: simulated voice note end-to-end.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925250
+      },
+      {
+        "executionId": "5b8cfe6e-d5c3-4514-8251-026e04d79892",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796823932307
+      },
+      {
+        "executionId": "5b8cfe6e-d5c3-4514-8251-026e04d79892",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796825080277
+      }
+    ],
+    "9.1. `src/adapters/whatsapp.ts`: OutboundMessage -> Meta interactive payloads; `POST/GET /webhook/whatsapp` (hub verify, X-Hub-Signature-256, processed_messages idempotency, media download); non-merchant polite auto-reply; setup doc (Meta app, number registration, webhook subscription). Tests: bad signature rejected; replay ignored; button payload routes to router. Demo: live phone chat — menu buttons, log a sale, stock drops.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925333
+      },
+      {
+        "executionId": "5b8cfe6e-d5c3-4514-8251-026e04d79892",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796825085386
+      },
+      {
+        "executionId": "5b8cfe6e-d5c3-4514-8251-026e04d79892",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796825775593
+      }
+    ],
+    "10.1. `scripts/supabase_init.sql` full DDL; `SupabasePostgresRepository` via pg (RETURNING id, SERIAL, BOOLEAN differences). Tests: repository suite parameterized over sqlite + test Postgres, both green. Demo: DB_DRIVER=supabase, live sale visible in Supabase dashboard.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925398
+      },
+      {
+        "executionId": "2d11574a-461a-4f10-965f-94aaeefa25ab",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796826216905
+      },
+      {
+        "executionId": "2d11574a-461a-4f10-965f-94aaeefa25ab",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796829750677
+      }
+    ],
+    "11.1. Render free deploy (build/start, env in dashboard, MERCHANT_PHONE), cold-start handling; README runbook (number registration, webhook setup, tunnel, both DB modes, seed/reset, troubleshooting). Demo: full live smoke — menu, cash sale, credit sale, expense, tally, reminder, settle, with tunnel off.": [
+      {
+        "executionId": "028892ba-d688-4f60-a473-d37ace3368b7",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796799925513
+      },
+      {
+        "executionId": "2d11574a-461a-4f10-965f-94aaeefa25ab",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796829751443
+      }
+    ],
+    "12.1. Multi-tenant foundation: any sender who messages the bot is auto-onboarded (guided ONBOARD_NAME/SHOP/LOCATION steps, creates merchant row + 15 starter SKUs); all repository/service/router calls scoped by merchant_id derived from sender phone; MERCHANT_PHONE env removed from auth (optional ADMIN_PHONE for future use); per-merchant daily brief cron; /api/chat accepts optional `phone` param to simulate any merchant. Tests: two merchants fully isolated (products/sales/tally/credit do not bleed), onboarding flow end-to-end via /api/chat, existing service tests pass with scoped repo.": [
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796832659756
+      },
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796832672910
+      },
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796838878319
+      }
+    ],
+    "12.2. Multi-tenant polish + smoke: seed.ts provides per-merchant starter catalogue only (no pre-seeded demo merchant); /api/state scoped to `?phone=` param; webhook routes per-sender merchant; README + WHATSAPP_SETUP updated (remove MERCHANT_PHONE auth note, add onboarding description); full two-merchant smoke demo via /api/chat. Tests green (full suite).": [
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796832662844
+      },
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796839192751
+      },
+      {
+        "executionId": "57c9fa30-0972-490f-b1ca-8fc43c1753a1",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797052271521
+      },
+      {
+        "executionId": "57c9fa30-0972-490f-b1ca-8fc43c1753a1",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797052276140
+      },
+      {
+        "executionId": "c04c61d7-57cd-4590-9988-89a70b4f4926",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797333214365
+      },
+      {
+        "executionId": "c04c61d7-57cd-4590-9988-89a70b4f4926",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797333231019
+      },
+      {
+        "executionId": "a6fff8c1-d7c4-4ed3-925c-21251912de90",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797448926545
+      },
+      {
+        "executionId": "a6fff8c1-d7c4-4ed3-925c-21251912de90",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1797449223550
+      }
+    ],
+    "11.1. Render free deploy (build/start, env in dashboard); cold-start handling; README runbook (onboarding, webhook setup, tunnel, both DB modes, seed/reset, troubleshooting). Demo: full live smoke — onboard a new merchant, cash sale, credit sale, expense, tally, reminder, settle.": [
+      {
+        "executionId": "9c6a7478-e00a-4082-bd4a-5bb23d72a557",
+        "chatSessionId": "sess_2b570353-bf5e-498d-8142-929bfce69c6e",
+        "timestamp": 1796832663002
+      }
+    ]
+  }
+}
