@@ -45,7 +45,8 @@ export interface BuildAppOptions {
    * backward-compat with tests that inject onFreeText.
    */
   routerDeps?: Partial<RouterDeps>;
-  /** Inject a model double (tests). Defaults to AgentRouter when AGENTROUTER_API_KEY is set, else Gemini, else degraded. */
+ 
+  /** Inject a model double (tests). Defaults to Gemini with an OpenRouter qwen/qwen3-coder fallback when keys are set, else degraded. */
   geminiModel?: OrchestratorModel;
   /** Inject a WhatsApp adapter double (tests). Defaults to the real Cloud API adapter when WHATSAPP_ENABLED, else an offline logger. */
   whatsappAdapter?: WhatsAppAdapter;
@@ -388,13 +389,27 @@ export async function sendDailyBriefsForAllMerchants(
   repo: StoreRepository,
   send: BriefSender = defaultBriefSender,
   now: Date = new Date(),
+  model?: OrchestratorModel,
 ): Promise<number> {
   const merchants = await repo.listMerchantsActiveToday();
+  const creditService = createCreditService(repo);
   let sent = 0;
   for (const merchant of merchants) {
     const brief = createBriefService(repo, merchant.id);
     try {
-      await send(merchant.phoneNumber, await brief.render());
+      let text = await brief.renderIntelligent(undefined, model);
+      // Append overdue credit with wa.me deep links (Feature 3/5)
+      const openCredit = await repo.listOpenCredit(merchant.id);
+      const today = new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 10);
+      const overdue = openCredit.filter((c) => c.dueDate < today);
+      if (overdue.length > 0) {
+        const lines = overdue.map((c) => {
+          const waLink = creditService.generateWaLink(c);
+          return `• ${c.debtorName}: ₦${c.amountNgn.toLocaleString("en-NG")} (due ${c.dueDate})${waLink ? ` — ${waLink}` : ""}`;
+        });
+        text += `\n\n💳 *Outstanding debts need attention:*\n${lines.join("\n")}`;
+      }
+      await send(merchant.phoneNumber, text);
       sent++;
     } catch (err) {
       console.error(`[cron] brief failed for ${merchant.phoneNumber}: ${err}`);
@@ -425,6 +440,11 @@ async function loadConfigAndListen(): Promise<void> {
   await app.listen({ port: config.port, host: "0.0.0.0" });
   app.log.info(`ntally listening on port ${config.port} (dbDriver=${config.dbDriver})`);
 
+  // Model reference for the cron brief
+  const cronModel: OrchestratorModel | undefined = config.geminiApiKey
+    ? createRealModel(config.geminiApiKey, config.openRouterApiKey)
+    : undefined;
+
   // Requirement 5.3: optional 19:30 WAT daily brief. Disable with TALLY_CRON=off.
   if (process.env.TALLY_CRON !== "off") {
     const { default: cron } = await import("node-cron");
@@ -433,7 +453,7 @@ async function loadConfigAndListen(): Promise<void> {
       () => {
         sendDailyBriefsForAllMerchants(app.repo, async (phone, text) => {
           await app.whatsapp.sendText(phone, text);
-        }).catch((err) => app.log.error(err, "daily brief failed"));
+        }, undefined, cronModel).catch((err) => app.log.error(err, "daily brief failed"));
       },
       { timezone: "Africa/Lagos", name: "daily-brief" },
     );

@@ -19,6 +19,7 @@ export interface Merchant {
   location: string;
   phoneNumber: string;
   closingTime: string;
+  defaultReorderThreshold?: number;
 }
 
 export interface Product {
@@ -160,9 +161,11 @@ export interface StoreRepository {
   /** Look up a merchant by normalised phone number. */
   getMerchantByPhone(phone: string): Promise<Merchant | null>;
   /** Create a new merchant row. */
-  createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string }): Promise<Merchant>;
+  createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string; defaultReorderThreshold?: number }): Promise<Merchant>;
   /** Admin/debug: list all merchants. */
   listMerchants(): Promise<Merchant[]>;
+  /** Updates a merchant's global default reorder threshold (extended onboarding). */
+  updateMerchantDefaultThreshold(merchantId: number, threshold: number): Promise<void>;
   /** Merchants who have a chat_session row updated today (WAT). Used by daily brief cron. */
   listMerchantsActiveToday(): Promise<Merchant[]>;
 
@@ -213,7 +216,8 @@ CREATE TABLE IF NOT EXISTS merchants (
   shop_name TEXT NOT NULL,
   location TEXT NOT NULL,
   phone_number TEXT UNIQUE NOT NULL,
-  closing_time TEXT NOT NULL DEFAULT '19:30'
+  closing_time TEXT NOT NULL DEFAULT '19:30',
+  default_reorder_threshold INTEGER NOT NULL DEFAULT 5
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -303,6 +307,26 @@ export class SqliteRepository implements StoreRepository {
       typeof source === "string" ? new Database(source) : (source as DatabaseType);
     this.db.pragma("foreign_keys = ON");
     this.db.exec(DDL);
+    this.ensureLegacyColumns();
+  }
+
+  /**
+   * Migration safety for databases created before the extended onboarding
+   * columns existed: SQLite has no `ADD COLUMN IF NOT EXISTS`, so check
+   * table_info and ALTER TABLE ADD COLUMN only when the column is missing.
+   */
+  private ensureLegacyColumns(): void {
+    const addIfMissing = (table: string, column: string, ddl: string): void => {
+      const cols = this.db.prepare(`PRAGMA table_info(${table})`).all() as any[];
+      if (!cols.some((c) => c.name === column)) {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+      }
+    };
+    addIfMissing("merchants", "closing_time", "closing_time TEXT NOT NULL DEFAULT '19:30'");
+    addIfMissing("merchants", "default_reorder_threshold", "default_reorder_threshold INTEGER NOT NULL DEFAULT 5");
+    addIfMissing("credit_ledger", "debtor_phone", "debtor_phone TEXT");
+    addIfMissing("products", "reorder_threshold", "reorder_threshold INTEGER NOT NULL DEFAULT 5");
+    addIfMissing("products", "low_stock_alerted", "low_stock_alerted INTEGER NOT NULL DEFAULT 0");
   }
 
   /** Exposed for seed/close lifecycle. */
@@ -325,12 +349,13 @@ export class SqliteRepository implements StoreRepository {
     return row ? this.toMerchant(row) : null;
   }
 
-  async createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string }): Promise<Merchant> {
+  async createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string; defaultReorderThreshold?: number }): Promise<Merchant> {
+    const threshold = input.defaultReorderThreshold ?? 5;
     const info = this.db
       .prepare(
-        "INSERT INTO merchants (name, shop_name, location, phone_number, closing_time) VALUES (?,?,?,?,?)",
+        "INSERT INTO merchants (name, shop_name, location, phone_number, closing_time, default_reorder_threshold) VALUES (?,?,?,?,?,?)",
       )
-      .run(input.name, input.shopName, input.location, input.phoneNumber, input.closingTime ?? "19:30");
+      .run(input.name, input.shopName, input.location, input.phoneNumber, input.closingTime ?? "19:30", threshold);
     return {
       id: Number(info.lastInsertRowid),
       name: input.name,
@@ -338,12 +363,19 @@ export class SqliteRepository implements StoreRepository {
       location: input.location,
       phoneNumber: input.phoneNumber,
       closingTime: input.closingTime ?? "19:30",
+      defaultReorderThreshold: threshold,
     };
   }
 
   async listMerchants(): Promise<Merchant[]> {
     const rows = this.db.prepare("SELECT * FROM merchants ORDER BY id").all() as any[];
     return rows.map((r) => this.toMerchant(r));
+  }
+
+  async updateMerchantDefaultThreshold(merchantId: number, threshold: number): Promise<void> {
+    this.db
+      .prepare("UPDATE merchants SET default_reorder_threshold=? WHERE id=?")
+      .run(Math.max(1, Math.round(threshold)), merchantId);
   }
 
   async listMerchantsActiveToday(): Promise<Merchant[]> {
@@ -374,7 +406,7 @@ export class SqliteRepository implements StoreRepository {
     if (existing) {
       this.db
         .prepare(
-          "UPDATE merchants SET name=?, shop_name=?, location=?, phone_number=?, closing_time=? WHERE id=?",
+          "UPDATE merchants SET name=?, shop_name=?, location=?, phone_number=?, closing_time=?, default_reorder_threshold=? WHERE id=?",
         )
         .run(
           input.name,
@@ -382,15 +414,16 @@ export class SqliteRepository implements StoreRepository {
           input.location,
           input.phoneNumber,
           input.closingTime,
+          input.defaultReorderThreshold ?? 5,
           existing.id,
         );
       return { ...input, id: existing.id };
     }
     const info = this.db
       .prepare(
-        "INSERT INTO merchants (name, shop_name, location, phone_number, closing_time) VALUES (?,?,?,?,?)",
+        "INSERT INTO merchants (name, shop_name, location, phone_number, closing_time, default_reorder_threshold) VALUES (?,?,?,?,?,?)",
       )
-      .run(input.name, input.shopName, input.location, input.phoneNumber, input.closingTime);
+      .run(input.name, input.shopName, input.location, input.phoneNumber, input.closingTime, input.defaultReorderThreshold ?? 5);
     return { ...input, id: Number(info.lastInsertRowid) };
   }
 
@@ -402,6 +435,7 @@ export class SqliteRepository implements StoreRepository {
       location: r.location,
       phoneNumber: r.phone_number,
       closingTime: r.closing_time,
+      defaultReorderThreshold: r.default_reorder_threshold ?? 5,
     };
   }
 

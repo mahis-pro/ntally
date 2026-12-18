@@ -174,10 +174,29 @@ export function registerWhatsAppWebhook(app: FastifyInstance, deps: WebhookDeps)
       outbound = fallbackMenu();
     }
 
+    const finalOutbound = outbound ?? fallbackMenu();
+
     try {
-      await adapter.send(phone, outbound ?? fallbackMenu());
+      await adapter.send(phone, finalOutbound);
     } catch (err) {
       log.error(err, `outbound send failed for ${id}`);
+    }
+
+    // Proactive low-stock push (Feature 4): when a sale confirmation carries
+    // the low-stock alert block, fire a SEPARATE plain-text WhatsApp message
+    // so the merchant sees the restock nudge on its own.
+    if (finalOutbound.bodyText?.includes("Low stock — restock needed")) {
+      try {
+        const names = [...finalOutbound.bodyText.matchAll(/Low stock alert: (.+?) \(/g)].map(
+          (m) => m[1],
+        );
+        const alertText = names.length > 0
+          ? `⚠️ Stock alert: ${names.join(", ")}. Consider restocking soon!`
+          : "⚠️ Stock alert: some products are running low. Consider restocking soon!";
+        await adapter.sendText(phone, alertText);
+      } catch (err) {
+        log.error(err, `proactive low-stock push failed for ${id}`);
+      }
     }
 
     // Mark processed even on partial failure: a retried message would

@@ -1,5 +1,6 @@
 import type { StoreRepository } from "../db/repository.js";
 import { formatNgn } from "./creditService.js";
+import type { OrchestratorModel } from "../ai/orchestrator.js";
 
 /**
  * briefService (Task 7.1, Requirements 5.1–5.3, Property 6) — assembles the
@@ -60,7 +61,43 @@ export function createBriefService(repo: StoreRepository, merchantId: number) {
     );
   }
 
-  return { render };
+  /**
+   * Renders an intelligent daily brief using the LLM if available.
+   * Falls back to the standard render() if no model is provided.
+   */
+  async function renderIntelligent(dateStr?: string, model?: OrchestratorModel): Promise<string> {
+    const baseText = await render(dateStr);
+    if (!model) return baseText;
+    const date = dateStr ?? watToday();
+    const a = await repo.dailyAggregates(merchantId, date);
+    const lowStock = await repo.listLowStock(merchantId);
+    const openCredit = await repo.listOpenCredit(merchantId);
+    const dueTomorrow = await repo.getCreditDueOn(merchantId, addDays(date, 1));
+
+    const metricsText = [
+      `Sales today: ${a.salesCount}, Revenue: ${formatNgn(a.revenueNgn)}, Expenses: ${formatNgn(a.expensesNgn)}, Profit: ${formatNgn(a.profitNgn)}`,
+      a.topItems.length > 0 ? `Top seller: ${a.topItems[0].name} (${a.topItems[0].qty} sold)` : "No sales today",
+      lowStock.length > 0 ? `Low stock items: ${lowStock.map((p) => p.name).join(", ")}` : "No low stock",
+      openCredit.length > 0 ? `Open credit: ${openCredit.length} debts totalling ${formatNgn(a.openCreditNgn)}` : "No open credit",
+      dueTomorrow.length > 0 ? `Due tomorrow: ${dueTomorrow.map((d) => `${d.debtorName} ${formatNgn(d.amountNgn)}`).join(", ")}` : "",
+    ].filter(Boolean).join("\n");
+
+    try {
+      const res = await model.generateContent({
+        contents: [{ role: "user", parts: [{ text: metricsText }] }],
+        config: {
+          systemInstruction: "You are Ntally, a friendly shop intelligence assistant. Given these business metrics, write a brief, warm, actionable closing summary in Nigerian English/Pidgin. 2-3 sentences max. Mention the top seller if any, flag low stock if any, mention outstanding credit if any. End with one recommendation.",
+        },
+      });
+      const text = res.text?.trim();
+      if (text) return text;
+    } catch {
+      // LLM failed — fall back to base text
+    }
+    return baseText;
+  }
+
+  return { render, renderIntelligent };
 }
 
 export type BriefService = ReturnType<typeof createBriefService>;

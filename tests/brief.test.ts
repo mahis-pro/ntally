@@ -5,6 +5,7 @@ import { SqliteRepository } from "../src/db/repository.js";
 import { createExpenseService } from "../src/services/expenseService.js";
 import { createBriefService } from "../src/services/briefService.js";
 import { createCreditService, formatNgn } from "../src/services/creditService.js";
+import type { OrchestratorModel } from "../src/ai/orchestrator.js";
 import type { FastifyInstance } from "fastify";
 
 const PHONE = "+2348000000002";
@@ -167,6 +168,50 @@ describe("briefService — Requirements 5.1–5.2, Property 6 (profit correctnes
       expect(text).toContain("PROFIT: " + formatNgn(4800 * qty - exp1 - exp2));
       r.close();
     }
+  });
+});
+
+describe("briefService.renderIntelligent (Feature 5)", () => {
+  it("falls back to render() when no model is provided", async () => {
+    const brief = createBriefService(repo, merchantId);
+    const intelligent = await brief.renderIntelligent();
+    expect(intelligent).toBe(await brief.render());
+    expect(intelligent).toContain("PROFIT:");
+  });
+
+  it("returns the model's conversational summary when the model answers", async () => {
+    const model: OrchestratorModel = {
+      async generateContent() {
+        return { text: "You try well well today — rice carry the day. Restock am abeg!" };
+      },
+    };
+    const text = await createBriefService(repo, merchantId).renderIntelligent(undefined, model);
+    expect(text).toContain("You try well well today");
+  });
+
+  it("falls back to render() when the model throws", async () => {
+    const model: OrchestratorModel = {
+      async generateContent() {
+        throw new Error("quota exhausted");
+      },
+    };
+    const brief = createBriefService(repo, merchantId);
+    expect(await brief.renderIntelligent(undefined, model)).toBe(await brief.render());
+  });
+
+  it("sends the model summary to the LLM with the day's metrics", async () => {
+    await repo.commitSale({ merchantId, items: [{ skuCode: "RICE-PAINT", qty: 1 }], paymentType: "CASH" });
+    const prompts: string[] = [];
+    const model: OrchestratorModel = {
+      async generateContent(req) {
+        prompts.push(String((req.contents[0] as { parts?: Array<{ text?: string }> })?.parts?.[0]?.text ?? ""));
+        return { text: "ok" };
+      },
+    };
+    await createBriefService(repo, merchantId).renderIntelligent(undefined, model);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("Revenue");
+    expect(prompts[0]).toContain("Rice (Paint Bucket)");
   });
 });
 

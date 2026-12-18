@@ -166,6 +166,9 @@ describe("credit ledger", () => {
   it("full CREDIT_NEW guided flow commits via repo and returns action card", async () => {
     await tap(h, "CREDIT_NEW");
     let m = await h.router.handle({ kind: "text", text: "Sister Ayo" }, ctx(h));
+    // Extended flow: the debtor's WhatsApp number is collected before the amount.
+    expect(m.bodyText).toContain("WhatsApp number");
+    m = await tap(h, "PHONE_SKIP");
     expect(m.bodyText).toContain("owe how much");
     expect(await draftOf(h.repo)).toMatchObject({ debtorName: "Sister Ayo" });
 
@@ -191,9 +194,21 @@ describe("credit ledger", () => {
   it("guards step context: bad amount text re-asks instead of hitting free text", async () => {
     await tap(h, "CREDIT_NEW");
     await h.router.handle({ kind: "text", text: "Sister Ayo" }, ctx(h));
-    const m = await h.router.handle({ kind: "text", text: "abc" }, ctx(h));
+    // Phone step: a typed number is stored, then a bad amount re-asks.
+    let m = await h.router.handle({ kind: "text", text: "+2348012345678" }, ctx(h));
+    expect(m.bodyText).toContain("owe how much");
+    expect(await draftOf(h.repo)).toMatchObject({ debtorName: "Sister Ayo", debtorPhone: "+2348012345678" });
+    m = await h.router.handle({ kind: "text", text: "abc" }, ctx(h));
     expect(m.bodyText).toContain("naira");
     expect(await draftOf(h.repo)).not.toHaveProperty("amountNgn");
+  });
+
+  it("STEP_CREDIT_PHONE rejects short numbers and keeps the draft intact", async () => {
+    await tap(h, "CREDIT_NEW");
+    await h.router.handle({ kind: "text", text: "Sister Ayo" }, ctx(h));
+    const m = await h.router.handle({ kind: "text", text: "12345" }, ctx(h));
+    expect(m.bodyText).toContain("phone number");
+    expect(await draftOf(h.repo)).not.toHaveProperty("debtorPhone");
   });
 });
 
@@ -402,5 +417,50 @@ describe("default sale port = real salesService (Task 5.1 wiring)", () => {
     const today = new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 10);
     expect(await repo.listSales(merchantId, today, today)).toHaveLength(0);
     expect((await repo.getSession(PHONE))?.currentStep).toBe("IDLE");
+  });
+});
+
+describe("extended onboarding & credit phone (Features 2–3)", () => {
+  it("persists a debtor phone collected during the credit flow", async () => {
+    const repo = new SqliteRepository(":memory:");
+    await seedIfEmpty(repo, PHONE);
+    const merchantId = (await repo.getMerchant())!.id;
+    const router = createRouter({ repo });
+    const c = { phone: PHONE, merchantId };
+
+    await router.handle({ kind: "button", id: "CREDIT_NEW" }, c);
+    await router.handle({ kind: "text", text: "Iya Sikira" }, c);
+    await router.handle({ kind: "text", text: "08031234567" }, c);
+    await router.handle({ kind: "text", text: "7000" }, c);
+    await router.handle({ kind: "button", id: "DUE:TOMORROW" }, c);
+    await router.handle({ kind: "button", id: "LANG:PIDGIN" }, c);
+
+    const entry = (await repo.listOpenCredit(merchantId)).find((e) => e.debtorName === "Iya Sikira")!;
+    expect(entry).toMatchObject({ amountNgn: 7000, debtorPhone: "+2348031234567" });
+  });
+
+  it("existing merchant with no threshold gets the one-time quick-setup prompt and persists the choice", async () => {
+    const repo = new SqliteRepository(":memory:");
+    // Legacy merchant created before default_reorder_threshold existed → 0/undefined.
+    const legacy = await repo.createMerchant({
+      name: "Legacy Aunty",
+      shopName: "Legacy Shop",
+      location: "Old Market",
+      phoneNumber: PHONE,
+      closingTime: "19:30",
+      defaultReorderThreshold: 0,
+    });
+    const router = createRouter({ repo });
+    const c = { phone: PHONE, merchantId: legacy.id };
+
+    const prompt = await router.handle({ kind: "text", text: "how far" }, c);
+    expect(prompt.bodyText).toContain("Quick setup");
+    expect(prompt.listSections!.flatMap((s) => s.rows).some((r) => r.id === "THRESHOLD:3")).toBe(true);
+    expect((await repo.getSession(PHONE))?.currentStep).toBe("STEP_ONBOARD_THRESHOLD");
+
+    const done = await router.handle({ kind: "button", id: "THRESHOLD:3" }, c);
+    expect(done.bodyText).toContain("3 units");
+    expect((await repo.getSession(PHONE))?.currentStep).toBe("IDLE");
+    expect((await repo.getMerchantByPhone(PHONE))!.defaultReorderThreshold).toBe(3);
   });
 });

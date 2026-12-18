@@ -70,8 +70,18 @@ describe("onboarding flow", () => {
     res = await chat(PHONE_A, { text: "Ada Fresh Goods" });
     expect(res.json().bodyText).toContain("market or area");
 
-    // Step 4: Provide location → merchant created + 15 products seeded
+    // Step 4: Provide location → extended onboarding asks the alert threshold
     res = await chat(PHONE_A, { text: "Bodija Market, Ibadan" });
+    expect(res.json().bodyText).toContain("stock level");
+    expect(res.json().listSections).toBeDefined();
+
+    // Step 5: Threshold tap → closing-time question
+    res = await chat(PHONE_A, { buttonId: "THRESHOLD:10" });
+    expect(res.json().bodyText).toContain("close your shop");
+    expect(await repo.getMerchantByPhone(PHONE_A)).toBeNull(); // not created yet
+
+    // Step 6: Closing-time tap → merchant created + 15 products seeded
+    res = await chat(PHONE_A, { buttonId: "CLOSE:SKIP" });
     expect(res.json().bodyText).toContain("You're all set");
     expect(res.json().bodyText).toContain("Mama Ada");
     expect(res.json().bodyText).toContain("Ada Fresh Goods");
@@ -79,13 +89,18 @@ describe("onboarding flow", () => {
     // Should show the home menu
     expect(res.json().listSections).toBeDefined();
 
-    // Merchant now exists
+    // Merchant now exists — threshold + closing time persisted
     const merchant = await repo.getMerchantByPhone(PHONE_A);
     expect(merchant).not.toBeNull();
     expect(merchant!.name).toBe("Mama Ada");
     expect(merchant!.shopName).toBe("Ada Fresh Goods");
     expect(merchant!.location).toBe("Bodija Market, Ibadan");
-    expect(await repo.listProducts(merchant!.id)).toHaveLength(15);
+    expect(merchant!.defaultReorderThreshold).toBe(10);
+    expect(merchant!.closingTime).toBe("19:30"); // CLOSE:SKIP default
+    const products = await repo.listProducts(merchant!.id);
+    expect(products).toHaveLength(15);
+    // Every seeded product uses the merchant-wide threshold chosen in onboarding.
+    for (const p of products) expect(p.reorderThreshold).toBe(10);
   });
 
   it("button during onboarding prompts to type text instead", async () => {
@@ -113,12 +128,16 @@ describe("onboarding flow", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
 
     // Onboard merchant B
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
 
     const mA = await repo.getMerchantByPhone(PHONE_A);
     const mB = await repo.getMerchantByPhone(PHONE_B);
@@ -141,11 +160,15 @@ describe("product isolation between merchants", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
     // B
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
   }
 
   it("each merchant gets exactly 15 starter products", async () => {
@@ -207,10 +230,14 @@ describe("sales isolation", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
     mAId = (await repo.getMerchantByPhone(PHONE_A))!.id;
     mBId = (await repo.getMerchantByPhone(PHONE_B))!.id;
   });
@@ -278,10 +305,14 @@ describe("credit isolation", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
     mAId = (await repo.getMerchantByPhone(PHONE_A))!.id;
     mBId = (await repo.getMerchantByPhone(PHONE_B))!.id;
   });
@@ -331,10 +362,14 @@ describe("tally (daily aggregates) isolation", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
     mAId = (await repo.getMerchantByPhone(PHONE_A))!.id;
     mBId = (await repo.getMerchantByPhone(PHONE_B))!.id;
   });
@@ -387,10 +422,14 @@ describe("session isolation", () => {
     await chat(PHONE_A, { text: "Mama Ada" });
     await chat(PHONE_A, { text: "Ada Fresh Goods" });
     await chat(PHONE_A, { text: "Bodija, Ibadan" });
+    await chat(PHONE_A, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_A, { buttonId: "CLOSE:19:00" });
     await chat(PHONE_B, { text: "howdy" });
     await chat(PHONE_B, { text: "Uncle Chidi" });
     await chat(PHONE_B, { text: "Chidi Super Store" });
     await chat(PHONE_B, { text: "Onitsha Main Market" });
+    await chat(PHONE_B, { buttonId: "THRESHOLD:5" });
+    await chat(PHONE_B, { buttonId: "CLOSE:19:00" });
 
     // A starts a sale
     await chat(PHONE_A, { buttonId: "SALE_NEW" });

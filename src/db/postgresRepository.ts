@@ -69,7 +69,8 @@ export function postgresDdlStatements(schema: string): string[] {
        shop_name TEXT NOT NULL,
        location TEXT NOT NULL,
        phone_number TEXT UNIQUE NOT NULL,
-       closing_time TEXT NOT NULL DEFAULT '19:30'
+       closing_time TEXT NOT NULL DEFAULT '19:30',
+       default_reorder_threshold INTEGER NOT NULL DEFAULT 5
      )`,
     `CREATE TABLE IF NOT EXISTS ${q("products")} (
        id SERIAL PRIMARY KEY,
@@ -180,6 +181,14 @@ export class SupabasePostgresRepository implements StoreRepository {
           await this.pool.query(stmt);
         }
       }
+      // Migration safety for pre-existing databases: additive columns with
+      // Postgres' ADD COLUMN IF NOT EXISTS (idempotent on every boot).
+      await this.pool.query(
+        `ALTER TABLE ${this.t("merchants")} ADD COLUMN IF NOT EXISTS default_reorder_threshold INTEGER NOT NULL DEFAULT 5`,
+      );
+      await this.pool.query(
+        `ALTER TABLE ${this.t("credit_ledger")} ADD COLUMN IF NOT EXISTS debtor_phone TEXT`,
+      );
     })().catch((err) => {
       this.initPromise = undefined; // retry on the next call
       throw err;
@@ -242,6 +251,7 @@ export class SupabasePostgresRepository implements StoreRepository {
       location: r.location,
       phoneNumber: r.phone_number,
       closingTime: r.closing_time,
+      defaultReorderThreshold: r.default_reorder_threshold ?? 5,
     };
   }
 
@@ -289,11 +299,11 @@ export class SupabasePostgresRepository implements StoreRepository {
     return row ? this.toMerchant(row) : null;
   }
 
-  async createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string }): Promise<Merchant> {
+  async createMerchant(input: { name: string; shopName: string; location: string; phoneNumber: string; closingTime?: string; defaultReorderThreshold?: number }): Promise<Merchant> {
     const row = await this.one(
-      `INSERT INTO ${this.t("merchants")} (name, shop_name, location, phone_number, closing_time)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime ?? "19:30"],
+      `INSERT INTO ${this.t("merchants")} (name, shop_name, location, phone_number, closing_time, default_reorder_threshold)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime ?? "19:30", input.defaultReorderThreshold ?? 5],
     );
     return this.toMerchant(row);
   }
@@ -301,6 +311,13 @@ export class SupabasePostgresRepository implements StoreRepository {
   async listMerchants(): Promise<Merchant[]> {
     const rows = await this.all(`SELECT * FROM ${this.t("merchants")} ORDER BY id`);
     return rows.map((r) => this.toMerchant(r));
+  }
+
+  async updateMerchantDefaultThreshold(merchantId: number, threshold: number): Promise<void> {
+    await this.run(
+      `UPDATE ${this.t("merchants")} SET default_reorder_threshold=$1 WHERE id=$2`,
+      [Math.max(1, Math.round(threshold)), merchantId],
+    );
   }
 
   async listMerchantsActiveToday(): Promise<Merchant[]> {
@@ -325,15 +342,15 @@ export class SupabasePostgresRepository implements StoreRepository {
     const existing = await this.getMerchant();
     if (existing) {
       await this.run(
-        `UPDATE ${this.t("merchants")} SET name=$1, shop_name=$2, location=$3, phone_number=$4, closing_time=$5 WHERE id=$6`,
-        [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime, existing.id],
+        `UPDATE ${this.t("merchants")} SET name=$1, shop_name=$2, location=$3, phone_number=$4, closing_time=$5, default_reorder_threshold=$6 WHERE id=$7`,
+        [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime, input.defaultReorderThreshold ?? 5, existing.id],
       );
       return { ...input, id: existing.id };
     }
     const row = await this.one(
-      `INSERT INTO ${this.t("merchants")} (name, shop_name, location, phone_number, closing_time)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-      [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime],
+      `INSERT INTO ${this.t("merchants")} (name, shop_name, location, phone_number, closing_time, default_reorder_threshold)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [input.name, input.shopName, input.location, input.phoneNumber, input.closingTime, input.defaultReorderThreshold ?? 5],
     );
     return { ...input, id: row.id };
   }

@@ -1,4 +1,5 @@
 ﻿import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
 import { makeOutbound, type ActionButton, type OutboundMessage } from "../types.js";
 import { formatNgn, normalizeLanguage } from "../services/creditService.js";
 import type { ChatSession, StoreRepository } from "../db/repository.js";
@@ -40,49 +41,79 @@ export interface OrchestratorModel {
   ): Promise<GenerateContentResponseLike>;
 }
 
-export const GEMINI_MODELS = [
-  "gemini-3.8-flash",          // primary — free 15 RPM / 1500 RPD
-  "gemma-4-26b-a4b-it",        // fallback 1 — Gemma 4 26B via AI Studio
-  "gemma-4-31b-it",            // fallback 2 — Gemma 4 31B via AI Studio
-];
-// Keep for backward compat
-export const GEMINI_MODEL = GEMINI_MODELS[0];
+/** Primary Gemini model (free tier). */
+export const GEMINI_MODEL = "gemini-3.8-flash";
 
-/** Wraps @google/genai behind the narrow port. Tries models in order on failure. */
-export function createRealModel(apiKey: string, _unused?: string): OrchestratorModel {
-  const ai = new GoogleGenAI({ apiKey });
+export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+export const OPENROUTER_MODEL = "qwen/qwen3-coder";
+
+/**
+ * Wraps the real model providers behind the narrow port.
+ * Tries Gemini (GEMINI_MODEL) first; on failure falls back to
+ * OpenRouter qwen/qwen3-coder via the OpenAI SDK when a key is given.
+ * Re-throws the original error when both paths fail.
+ */
+export function createRealModel(geminiApiKey: string, openRouterApiKey?: string): OrchestratorModel {
+  const ai = new GoogleGenAI({ apiKey: geminiApiKey });
+
+  // OpenRouter fallback client (inline, OpenAI SDK compatible).
+  const openRouterClient = openRouterApiKey
+    ? new OpenAI({ apiKey: openRouterApiKey, baseURL: OPENROUTER_BASE_URL })
+    : null;
 
   return {
     async generateContent(request) {
-      const modelsToTry = [
-        (request.config?.model as string | undefined) ?? GEMINI_MODELS[0],
-        ...GEMINI_MODELS.slice(1),
-      ];
-      let lastErr: unknown;
-      for (const model of [...new Set(modelsToTry)]) {
+      const model = (request.config?.model as string | undefined) ?? GEMINI_MODEL;
+
+      // 1) Gemini
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: request.contents as never,
+          config: { ...request.config as Record<string, unknown>, model: undefined } as never,
+        });
+        const calls: FunctionCallLike[] = [
+          ...(response.functionCalls ?? []),
+          ...(response.candidates?.[0]?.content?.parts ?? [])
+            .map((p) => p.functionCall)
+            .filter((fc): fc is { name: string; args?: Record<string, unknown> } => Boolean(fc?.name))
+            .map((fc) => ({ name: fc.name, args: fc.args })),
+        ].map((c) => ({ name: String(c.name), args: c.args as Record<string, unknown> | undefined }));
+        return { text: response.text ?? undefined, functionCalls: calls };
+      } catch (geminiErr) {
+        console.error(`[orchestrator] Gemini ${model} failed: ${String((geminiErr as Error).message ?? geminiErr).slice(0, 80)}`);
+      }
+
+      // 2) OpenRouter fallback (qwen/qwen3-coder) — function calling is not
+      //    translated; only text (transcription / brief) survives here.
+      if (openRouterClient) {
         try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: request.contents as never,
-            config: { ...request.config as Record<string, unknown>, model: undefined } as never,
-          });
-          if (model !== GEMINI_MODELS[0]) {
-            console.log(`[orchestrator] Using fallback model: ${model}`);
+          console.log(`[orchestrator] Falling back to OpenRouter ${OPENROUTER_MODEL}`);
+          const systemInstruction = request.config?.systemInstruction as string | undefined;
+          const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
+          if (systemInstruction) {
+            messages.push({ role: "system", content: systemInstruction });
           }
-          const calls: FunctionCallLike[] = [
-            ...(response.functionCalls ?? []),
-            ...(response.candidates?.[0]?.content?.parts ?? [])
-              .map((p) => p.functionCall)
-              .filter((fc): fc is { name: string; args?: Record<string, unknown> } => Boolean(fc?.name))
-              .map((fc) => ({ name: fc.name, args: fc.args })),
-          ].map((c) => ({ name: String(c.name), args: c.args as Record<string, unknown> | undefined }));
-          return { text: response.text ?? undefined, functionCalls: calls };
-        } catch (err) {
-          lastErr = err;
-          console.error(`[orchestrator] Model ${model} failed: ${String((err as Error).message ?? err).slice(0, 80)}`);
+          for (const c of request.contents) {
+            const role = (c.role === "model" ? "assistant" : "user") as "user" | "assistant";
+            const parts = (c.parts as Array<{ text?: string }> | undefined) ?? [];
+            const text = parts.map((p) => p.text ?? "").join("");
+            messages.push({ role, content: text });
+          }
+          const response = await openRouterClient.chat.completions.create({
+            model: OPENROUTER_MODEL,
+            messages,
+          });
+          const text = response.choices[0]?.message?.content ?? undefined;
+          return { text: text ?? undefined, functionCalls: [] };
+        } catch (orErr) {
+          console.error(`[orchestrator] OpenRouter ${OPENROUTER_MODEL} failed: ${String((orErr as Error).message ?? orErr).slice(0, 80)}`);
+          throw orErr;
         }
       }
-      throw lastErr;
+
+      // No OpenRouter key (or client absent) — surface the Gemini failure.
+      throw new Error(`Gemini model ${model} failed and no OpenRouter fallback key is configured`);
     },
   };
 }

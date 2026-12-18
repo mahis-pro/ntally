@@ -163,7 +163,23 @@ export function createCreditService(repo: StoreRepository) {
     return remind(entry);
   }
 
-  return { create, settle, listOpen, remind, renderReminder };
+  /**
+   * Generates a wa.me deep link for a credit entry with a phone number,
+   * carrying a pre-filled reminder text. Returns null when no phone is set.
+   * Local formats are normalized: leading '0' (and bare 10-digit local
+   * numbers) get the 234 country code prefixed.
+   */
+  function generateWaLink(entry: CreditEntry): string | null {
+    if (!entry.debtorPhone) return null;
+    let digits = entry.debtorPhone.replace(/\D/g, "");
+    if (!digits) return null;
+    if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
+    else if (digits.length === 10 && /^[789]/.test(digits)) digits = `234${digits}`;
+    const reminderText = remind(entry);
+    return `https://wa.me/${digits}?text=${encodeURIComponent(reminderText)}`;
+  }
+
+  return { create, settle, listOpen, remind, renderReminder, generateWaLink };
 }
 
 export type CreditService = ReturnType<typeof createCreditService>;

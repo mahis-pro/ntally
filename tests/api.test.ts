@@ -96,6 +96,8 @@ describe("credit flow over HTTP", () => {
 
     expect((await chat({ buttonId: "CREDIT_NEW" })).json().bodyText).toMatch(/name/i);
     expect((await chat({ text: "Sister Ngozi" })).json().bodyText).toMatch(/Ngozi/);
+    // Extended flow: the debtor's WhatsApp number is collected next (skippable).
+    expect((await chat({ buttonId: "PHONE_SKIP" })).json().bodyText).toMatch(/how much/i);
     const amountRes = await chat({ text: "5000" });
     expect(amountRes.json().bodyText).toMatch(/5,000|5000/);
 

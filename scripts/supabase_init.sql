@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS merchants (
   shop_name TEXT NOT NULL,
   location TEXT NOT NULL,
   phone_number TEXT UNIQUE NOT NULL,
-  closing_time TEXT NOT NULL DEFAULT '19:30'
+  closing_time TEXT NOT NULL DEFAULT '19:30',
+  default_reorder_threshold INTEGER NOT NULL DEFAULT 5
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE TABLE IF NOT EXISTS sales (
   id SERIAL PRIMARY KEY,
+  merchant_id INTEGER NOT NULL REFERENCES merchants(id),
   payment_type TEXT NOT NULL CHECK (payment_type IN ('CASH','CREDIT')),
   total_ngn INTEGER NOT NULL,
   debtor_name TEXT,
@@ -52,6 +54,7 @@ CREATE TABLE IF NOT EXISTS sale_items (
 
 CREATE TABLE IF NOT EXISTS expenses (
   id SERIAL PRIMARY KEY,
+  merchant_id INTEGER NOT NULL REFERENCES merchants(id),
   description TEXT NOT NULL,
   amount_ngn INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -59,6 +62,7 @@ CREATE TABLE IF NOT EXISTS expenses (
 
 CREATE TABLE IF NOT EXISTS credit_ledger (
   id SERIAL PRIMARY KEY,
+  merchant_id INTEGER NOT NULL REFERENCES merchants(id),
   debtor_name TEXT NOT NULL,
   debtor_phone TEXT,
   amount_ngn INTEGER NOT NULL,

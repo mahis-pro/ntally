@@ -43,8 +43,11 @@ export const SEED_PRODUCTS: SeedProduct[] = [
 /**
  * Insert the 15 Oja Oba starter SKUs for a specific merchant.
  * Called during onboarding (Requirement 7.4). Returns the count inserted.
+ * When `threshold` is supplied (onboarding passes the merchant-wide choice,
+ * defaulting to 5), it overrides every product's reorderThreshold; without
+ * it each product keeps its own PRD-defined threshold.
  */
-export async function seedStarterCatalogue(repo: StoreRepository, merchantId: number): Promise<number> {
+export async function seedStarterCatalogue(repo: StoreRepository, merchantId: number, threshold?: number): Promise<number> {
   let count = 0;
   for (const p of SEED_PRODUCTS) {
     await repo.upsertProduct(merchantId, {
@@ -55,7 +58,7 @@ export async function seedStarterCatalogue(repo: StoreRepository, merchantId: nu
       unit: p.unit,
       unitPriceNgn: p.unitPriceNgn,
       stockDelta: p.stockQty,
-      reorderThreshold: p.reorderThreshold,
+      reorderThreshold: threshold !== undefined ? threshold : p.reorderThreshold,
     });
     count++;
   }
@@ -95,6 +98,7 @@ export async function seedIfEmpty(repo: StoreRepository, merchantPhone: string):
     location: "Oja Oba Market, Ilorin",
     phoneNumber: merchantPhone,
     closingTime: "19:30",
+    defaultReorderThreshold: 5,
   });
   summary.merchant = true;
 

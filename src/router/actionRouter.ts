@@ -1,9 +1,10 @@
-import { makeOutbound, type OutboundMessage } from "../types.js";
+﻿import { makeOutbound, type OutboundMessage } from "../types.js";
 import {
   createSalesService,
   SaleRejectedError,
 } from "../services/salesService.js";
 import { createBriefService } from "../services/briefService.js";
+import { createCreditService } from "../services/creditService.js";
 import { seedStarterCatalogue } from "../db/seed.js";
 import type {
   ChatSession,
@@ -69,6 +70,7 @@ export type StepId =
   | "STEP_SALE_DEBTOR"
   | "STEP_SALE_CONFIRM"
   | "STEP_CREDIT_NAME"
+  | "STEP_CREDIT_PHONE"
   | "STEP_CREDIT_AMOUNT"
   | "STEP_CREDIT_DUE"
   | "STEP_CREDIT_LANG"
@@ -85,7 +87,9 @@ export type StepId =
   | "STEP_ONBOARD_WELCOME"
   | "STEP_ONBOARD_NAME"
   | "STEP_ONBOARD_SHOP"
-  | "STEP_ONBOARD_LOCATION";
+  | "STEP_ONBOARD_LOCATION"
+  | "STEP_ONBOARD_THRESHOLD"
+  | "STEP_ONBOARD_CLOSING";
 
 interface SaleDraft {
   items: { skuCode: string; qty: number }[];
@@ -95,6 +99,7 @@ interface SaleDraft {
 
 interface CreditDraft {
   debtorName?: string;
+  debtorPhone?: string;
   amountNgn?: number;
   dueDate?: string;
 }
@@ -111,6 +116,8 @@ interface OnboardDraft {
   name?: string;
   shopName?: string;
   location?: string;
+  threshold?: number;
+  closingTime?: string;
 }
 
 type Draft = SaleDraft | CreditDraft | ExpenseDraft | OnboardDraft | StockQtyDraft | SaleQtyDraft | Record<string, never>;
@@ -365,15 +372,15 @@ export function createRouter(deps: RouterDeps) {
     const entry = await findOpenCredit(merchantId, id);
     if (!entry) return home(phone);
     await reset(phone);
+    const waLink = createCreditService(repo).generateWaLink(entry);
+    const waLine = waLink ? `\n📲 Send reminder: ${waLink}` : "";
     return makeOutbound({
       bodyText:
-        `📒 *${entry.debtorName}*
-` +
-        `Owes: ${naira(entry.amountNgn)}
-` +
-        `Due: ${entry.dueDate}
-` +
-        `Remind in: ${entry.preferredLanguage}`,
+        `📒 *${entry.debtorName}*\n` +
+        `Owes: ${naira(entry.amountNgn)}\n` +
+        `Due: ${entry.dueDate}\n` +
+        `Remind in: ${entry.preferredLanguage}` +
+        waLine,
       buttons: [
         { id: `CREDIT_REMIND:${entry.id}`, title: "📨 Remind" },
         { id: `CREDIT_SETTLE:${entry.id}`, title: "✅ Mark Paid" },
@@ -385,10 +392,11 @@ export function createRouter(deps: RouterDeps) {
   async function creditRemind(phone: string, merchantId: number, id: number): Promise<OutboundMessage> {
     const entry = await findOpenCredit(merchantId, id);
     if (!entry) return home(phone);
+    const reminderText = creditPort.remind(entry);
+    const waLink = createCreditService(repo).generateWaLink(entry);
+    const waLine = waLink ? `\n\n📲 Send reminder: ${waLink}` : "";
     return makeOutbound({
-      bodyText: `📨 Forward this to ${entry.debtorName}:
-
-${creditPort.remind(entry)}`,
+      bodyText: `📨 Forward this to ${entry.debtorName}:\n\n${reminderText}${waLine}`,
       buttons: [{ id: "MENU_CREDIT", title: "⬅️ Owó Mi" }],
     });
   }
@@ -432,7 +440,58 @@ ${creditPort.remind(entry)}`,
     });
   }
 
-  async function onOnboardText(phone: string, text: string): Promise<OutboundMessage> {
+  function thresholdList(): Pick<OutboundMessage, "listButtonLabel" | "listSections"> {
+    return {
+      listButtonLabel: "⚙️ Threshold",
+      listSections: [
+        {
+          title: "Alert threshold",
+          rows: [
+            { id: "THRESHOLD:3", title: "3 units", description: "Alert when stock hits 3" },
+            { id: "THRESHOLD:5", title: "5 units", description: "Alert when stock hits 5" },
+            { id: "THRESHOLD:10", title: "10 units", description: "Alert when stock hits 10" },
+            { id: "THRESHOLD:SKIP", title: "Skip (use 5)", description: "Use the default of 5" },
+          ],
+        },
+      ],
+    };
+  }
+
+  const closingButtons = () => [
+    { id: "CLOSE:18:00", title: "6:00 PM" },
+    { id: "CLOSE:19:00", title: "7:00 PM" },
+    { id: "CLOSE:SKIP", title: "Skip" },
+  ];
+
+  async function askClosingTime(phone: string, d: OnboardDraft, threshold: number): Promise<OutboundMessage> {
+    await setStep(phone, "STEP_ONBOARD_CLOSING", { ...d, threshold });
+    return makeOutbound({
+      bodyText: "🕐 What time do you usually close your shop?",
+      buttons: closingButtons(),
+    });
+  }
+
+  async function completeOnboarding(phone: string, d: OnboardDraft, closingTime: string): Promise<OutboundMessage> {
+    const threshold = d.threshold ?? 5;
+    const merchant = await repo.createMerchant({
+      name: d.name!,
+      shopName: d.shopName!,
+      location: d.location!,
+      phoneNumber: phone,
+      closingTime,
+      defaultReorderThreshold: threshold,
+    });
+    await seedStarterCatalogue(repo, merchant.id, threshold);
+    await setStep(phone, "IDLE", {});
+    return makeOutbound({
+      bodyText:
+        `✅ You're all set, ${merchant.name}! Your shop *${merchant.shopName}* is live on Ntally.\n\n` +
+        `You have 15 starter products — edit them anytime. Tap below to get started 👇`,
+      ...homeList(),
+    });
+  }
+
+  async function onOnboardText(phone: string, merchantId: number, text: string): Promise<OutboundMessage> {
     const s = await session(phone);
     const step = s.currentStep as StepId;
     const d = (s.draftPayload ?? {}) as OnboardDraft;
@@ -463,23 +522,31 @@ ${creditPort.remind(entry)}`,
         if (location.length < 2) {
           return makeOutbound({ bodyText: "Please type your market or area 📍" });
         }
-        // Create merchant + seed catalogue
-        const merchant = await repo.createMerchant({
-          name: d.name!,
-          shopName: d.shopName!,
-          location,
-          phoneNumber: phone,
-        });
-        await seedStarterCatalogue(repo, merchant.id);
-        await setStep(phone, "IDLE", {});
+        await setStep(phone, "STEP_ONBOARD_THRESHOLD", { ...d, location });
         return makeOutbound({
-          bodyText:
-            `✅ You're all set, ${merchant.name}! Your shop *${merchant.shopName}* is live on Ntally.
-
-` +
-            `You have 15 starter products — edit them anytime. Tap below to get started 👇`,
-          ...homeList(),
+          bodyText: "⚙️ At what stock level should I alert you that a product is running low? This will apply to all your products.",
+          ...thresholdList(),
         });
+      }
+      case "STEP_ONBOARD_THRESHOLD": {
+        // Text input: parse a threshold between 1 and 50.
+        const val = Number(text.replace(/[^0-9]/g, ""));
+        if (!val || val < 1 || val > 50) {
+          return makeOutbound({
+            bodyText: "Please type a number between 1 and 50, or tap a choice below 👇",
+            ...thresholdList(),
+          });
+        }
+        if (merchantId > 0) {
+          // Existing merchant quick-setup: persist and finish.
+          await repo.updateMerchantDefaultThreshold(merchantId, val);
+          await reset(phone);
+          return makeOutbound({
+            bodyText: `✅ Got it! I'll alert you when any product drops to ${val} units or below 👍`,
+            ...homeList(),
+          });
+        }
+        return askClosingTime(phone, d, val);
       }
       default:
         // Shouldn't reach here, but handle gracefully
@@ -579,9 +646,10 @@ ${creditPort.remind(entry)}`,
     if (
       step === "STEP_ONBOARD_NAME" ||
       step === "STEP_ONBOARD_SHOP" ||
-      step === "STEP_ONBOARD_LOCATION"
+      step === "STEP_ONBOARD_LOCATION" ||
+      step === "STEP_ONBOARD_THRESHOLD"
     ) {
-      return onOnboardText(phone, text);
+      return onOnboardText(phone, merchantId, text);
     }
 
     switch (step) {
@@ -620,9 +688,32 @@ const existing = (d as SaleDraft).items ?? [];
             buttons: [MENU_CANCEL],
           });
         }
-        await setStep(phone, "STEP_CREDIT_AMOUNT", { debtorName: name });
+        await setStep(phone, "STEP_CREDIT_PHONE", { debtorName: name });
         return makeOutbound({
-          bodyText: `📒 ${name} owe how much (₦)?`,
+          bodyText: `📒 What's ${name}'s WhatsApp number? (so I can help you send reminders directly)`,
+          buttons: [
+            { id: "PHONE_SKIP", title: "Skip for now" },
+            MENU_CANCEL,
+          ],
+        });
+      }
+      case "STEP_CREDIT_PHONE": {
+        const cd = d as CreditDraft;
+        const digits = text.replace(/\D/g, "");
+        if (digits.length < 7) {
+          return makeOutbound({
+            bodyText: "Type a valid phone number (at least 7 digits), or tap Skip 👇",
+            buttons: [
+              { id: "PHONE_SKIP", title: "Skip for now" },
+              MENU_CANCEL,
+            ],
+          });
+        }
+        // Normalise Nigerian numbers: 08031234567 -> +2348031234567
+        const phoneStr = digits.startsWith("0") ? "+234" + digits.slice(1) : digits.startsWith("+") ? digits : "+" + digits;
+        await setStep(phone, "STEP_CREDIT_AMOUNT", { ...cd, debtorPhone: phoneStr });
+        return makeOutbound({
+          bodyText: `📒 ${cd.debtorName} owe how much (₦)?`,
           buttons: [MENU_CANCEL],
         });
       }
@@ -825,6 +916,7 @@ const existing = (d as SaleDraft).items ?? [];
     const entry = await repo.addCredit({
       merchantId,
       debtorName: d.debtorName,
+      debtorPhone: d.debtorPhone,
       amountNgn: d.amountNgn,
       dueDate: d.dueDate,
       preferredLanguage: lang,
@@ -1020,6 +1112,46 @@ const existing = (d as SaleDraft).items ?? [];
       });
     }
 
+    // Onboarding: threshold buttons (also used by the existing-merchant quick setup)
+    if (id.startsWith("THRESHOLD:")) {
+      if (step !== "STEP_ONBOARD_THRESHOLD") return home(phone);
+      const od = d as OnboardDraft;
+      const part = id.slice("THRESHOLD:".length);
+      // SKIP (and legacy CUSTOM) keep the default of 5.
+      const threshold = part === "SKIP" || part === "CUSTOM" ? 5 : Number(part);
+      if (!Number.isFinite(threshold) || threshold < 1) return home(phone);
+      if (merchantId > 0) {
+        // Existing merchant quick-setup: persist the global default and finish.
+        await repo.updateMerchantDefaultThreshold(merchantId, threshold);
+        await reset(phone);
+        return makeOutbound({
+          bodyText: `✅ Got it! I'll alert you when any product drops to ${threshold} units or below. You can always change this per-product 👍`,
+          ...homeList(),
+        });
+      }
+      return askClosingTime(phone, od, threshold);
+    }
+
+    // Onboarding: closing time buttons
+    if (id.startsWith("CLOSE:")) {
+      if (step !== "STEP_ONBOARD_CLOSING") return home(phone);
+      const od = d as OnboardDraft;
+      const part = id.slice("CLOSE:".length);
+      const closingTime = part === "SKIP" ? "19:30" : part;
+      return completeOnboarding(phone, od, closingTime);
+    }
+
+    // Credit phone skip
+    if (id === "PHONE_SKIP") {
+      if (step !== "STEP_CREDIT_PHONE") return home(phone);
+      const cd = d as CreditDraft;
+      await setStep(phone, "STEP_CREDIT_AMOUNT", { ...cd });
+      return makeOutbound({
+        bodyText: `📒 ${cd.debtorName} owe how much (₦)?`,
+        buttons: [MENU_CANCEL],
+      });
+    }
+
     if (id.startsWith("DUE:")) {
       if (step !== "STEP_CREDIT_DUE") return home(phone);
       const today = watToday();
@@ -1060,20 +1192,41 @@ const existing = (d as SaleDraft).items ?? [];
     if (merchantId === null) {
       const s = await session(phone);
       const step = s.currentStep as StepId;
-      // If we're in an onboarding step, process the input
+      // If we're in an onboarding text step, process text input
       if (
         step === "STEP_ONBOARD_NAME" ||
         step === "STEP_ONBOARD_SHOP" ||
-        step === "STEP_ONBOARD_LOCATION"
+        step === "STEP_ONBOARD_LOCATION" ||
+        step === "STEP_ONBOARD_THRESHOLD"
       ) {
-        if (input.kind === "text") return onOnboardText(phone, input.text.trim());
-        // Buttons during onboarding: treat as text if possible, else re-ask
-        return makeOutbound({
-          bodyText: "Please type your answer 👤",
-        });
+        if (input.kind === "text") return onOnboardText(phone, merchantId ?? 0, input.text.trim());
+        // Allow buttons during STEP_ONBOARD_THRESHOLD (the threshold choices)
+        if (input.kind === "button" && step === "STEP_ONBOARD_THRESHOLD") {
+          return onButton(phone, 0, input.id);
+        }
+        return makeOutbound({ bodyText: "Please type your answer 👤" });
+      }
+      if (step === "STEP_ONBOARD_CLOSING") {
+        if (input.kind === "button") return onButton(phone, 0, input.id);
+        return makeOutbound({ bodyText: "Please tap a button to select your closing time 👆" });
       }
       // Not yet in an onboarding step — start onboarding
       return startOnboarding(phone);
+    }
+
+    // Check for existing merchant missing threshold (one-time setup prompt)
+    if (input.kind !== "button" || (input.kind === "button" && !input.id.startsWith("THRESHOLD:"))) {
+      const merchant = await repo.getMerchantByPhone(phone);
+      if (merchant && (!merchant.defaultReorderThreshold || merchant.defaultReorderThreshold === 0)) {
+        const s = await session(phone);
+        if (s.currentStep === "IDLE") {
+          await repo.saveSession(phone, "STEP_ONBOARD_THRESHOLD", s.draftPayload ?? {});
+          return makeOutbound({
+            bodyText: "Quick setup: what stock level should trigger low-stock alerts?",
+            ...thresholdList(),
+          });
+        }
+      }
     }
 
     if (input.kind === "button") return onButton(phone, merchantId, input.id);

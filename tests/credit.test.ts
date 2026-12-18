@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteRepository, type StoreRepository } from "../src/db/repository.js";
 import { seedIfEmpty } from "../src/db/seed.js";
-import {
-  createCreditService,
-  formatNgn,
-  type CreditService,
-} from "../src/services/creditService.js";
+import { createCreditService, formatNgn, type CreditService } from "../src/services/creditService.js";
+import type { OrchestratorModel } from "../src/ai/orchestrator.js";
 
 const MERCHANT_PHONE = "+2348012345678";
 const DAY = "2025-06-15";
@@ -96,6 +93,73 @@ describe("creditService.settle — Requirement 4.3, Property 4", () => {
     expect(await service.settle(merchantId, "Mama Bola")).toBe(1);
     expect(await service.listOpen(merchantId)).toHaveLength(0);
     expect((await repo.dailyAggregates(merchantId, watToday())).openCreditNgn).toBe(0);
+  });
+});
+
+describe("generateWaLink (Feature 3)", () => {
+  it("returns null when the entry has no phone", async () => {
+    const entry = await service.create({
+      merchantId,
+      debtorName: "No Phone",
+      amountNgn: 1500,
+      dueDate: addDays(watToday(), 1),
+    });
+    expect(service.generateWaLink({ ...entry, debtorPhone: null })).toBeNull();
+  });
+
+  it("normalizes local formats and embeds an encoded reminder", async () => {
+    const entry = await service.create({
+      merchantId,
+      debtorName: "Local Format",
+      amountNgn: 2500,
+      dueDate: addDays(watToday(), 2),
+      debtorPhone: "08051112222",
+    });
+    const link = service.generateWaLink(entry)!;
+    expect(link).toContain("https://wa.me/2348051112222?text=");
+    // The pre-filled text is the URL-encoded reminder template.
+    const decoded = decodeURIComponent(link.split("?text=")[1]);
+    expect(decoded).toContain("Local Format");
+    expect(decoded).toContain(formatNgn(2500));
+  });
+
+  it("keeps an already-international 234 number untouched", async () => {
+    const entry = await service.create({
+      merchantId,
+      debtorName: "Intl Format",
+      amountNgn: 900,
+      dueDate: addDays(watToday(), 1),
+      debtorPhone: "+2348099001122",
+    });
+    expect(service.generateWaLink(entry)!).toContain("https://wa.me/2348099001122?");
+  });
+
+  /**
+   * Property: for ANY debtor phone with at least 7 digits, the generated
+   * link always targets wa.me followed by pure digits (local 0-prefix and
+   * bare 10-digit locals always normalized to the 234 country code).
+   */
+  it("always produces a digits-only wa.me target for random phones", async () => {
+    let seed = 424242;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed;
+    };
+    for (let i = 0; i < 50; i++) {
+      const local = `0${String(7000000000 + (rand() % 999999999)).slice(0, 9)}`;
+      const entry = await service.create({
+        merchantId,
+        debtorName: `Phone Debtor ${i}`,
+        amountNgn: 1000 + i,
+        dueDate: addDays(watToday(), 1),
+        debtorPhone: local,
+      });
+      const link = service.generateWaLink(entry);
+      expect(link).not.toBeNull();
+      const target = link!.split("?")[0].replace("https://wa.me/", "");
+      expect(target).toMatch(/^\d+$/);
+      expect(target.startsWith("0")).toBe(false);
+    }
   });
 });
 
