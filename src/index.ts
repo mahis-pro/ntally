@@ -221,13 +221,8 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
   const publicDir = join(fileURLToPath(new URL(".", import.meta.url)), "../public");
   await app.register(fastifyStatic, { 
     root: publicDir, 
-    prefix: "/public/",
-    decorateReply: false 
-  });
-  
-  // Serve index.html at root
-  app.get("/", async (request, reply) => {
-    return reply.sendFile("index.html", publicDir);
+    prefix: "/",
+    index: ["index.html"]
   });
 
   /**
