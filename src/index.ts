@@ -1,4 +1,7 @@
-﻿import Fastify, { type FastifyInstance } from "fastify";
+﻿import fastifyStatic from "@fastify/static";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import Fastify, { type FastifyInstance } from "fastify";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -213,6 +216,10 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
   });
 
   app.get("/health", async () => ({ status: "ok" }));
+
+  // Serve landing page from public/
+  const publicDir = join(fileURLToPath(new URL(".", import.meta.url)), "../public");
+  app.register(fastifyStatic, { root: publicDir, prefix: "/", decorateReply: false });
 
   /**
    * GET /api/state?phone=+234...

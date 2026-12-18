@@ -3,3 +3,5 @@ dist/
 .env
 *.db
 *.sqlite
+.tmp-repo-*
+images/

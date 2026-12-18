@@ -13,6 +13,7 @@
     "dump": "tsx scripts/dumpDb.ts"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "@google/genai": "^3.8.0",
     "@types/pg": "^8.23.1",
     "better-sqlite3": "^13.2.0",

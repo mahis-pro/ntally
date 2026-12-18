@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ntally — Track. Manage. Grow.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --dark: #0D2F1A; --green: #22c55e; --bg: #FAFAFA; --text: #0a0a0a; --muted: #737373; --border: #e5e5e5; --font: 'Special Elite', monospace; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(250,250,250,0.8); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; height: 56px; }
+  .logo { font-size: 20px; font-weight: 600; color: var(--dark); letter-spacing: -0.5px; }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 500; transition: color 150ms; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta { background: var(--dark); color: #fff; padding: 8px 18px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; transition: opacity 150ms; display: inline-flex; align-items: center; gap: 6px; }
+  .nav-cta:hover { opacity: 0.9; }
+  .hero { 
+    padding: 140px 32px 120px; max-width: 1200px; margin: 0 auto; 
+    display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center;
+    position: relative;
+  }
+  .hero-content { z-index: 2; }
+  .label { display: inline-flex; align-items: center; gap: 6px; background: rgba(34,197,94,0.08); color: var(--green); padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; margin-bottom: 24px; }
+  .label::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  h1 { font-size: clamp(32px, 5vw, 56px); font-weight: 700; line-height: 1.1; letter-spacing: -1px; color: var(--text); margin-bottom: 20px; }
+  h1 .accent { color: var(--green); }
+  .subhead { font-size: 17px; color: var(--muted); line-height: 1.6; max-width: 480px; margin-bottom: 32px; }
+  .cta-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .btn { padding: 13px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; transition: all 150ms; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-primary { background: var(--dark); color: #fff; }
+  .btn-primary:hover { background: #1a4d2e; }
+  .btn-ghost { color: var(--text); }
+  .btn-ghost:hover { color: var(--green); }
+  .hero-visual { position: relative; z-index: 1; }
+  .desktop-mock { 
+    width: 100%; max-width: 580px; border-radius: 12px; 
+    box-shadow: 0 20px 60px rgba(0,0,0,0.12), 0 4px 20px rgba(0,0,0,0.08);
+  }
+  .phone-mock { 
+    position: absolute; bottom: -40px; right: -40px; 
+    width: 240px; border-radius: 24px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.2), 0 8px 24px rgba(0,0,0,0.12);
+  }
+  .badge-pill {
+    position: absolute; background: #fff; padding: 8px 14px; border-radius: 20px;
+    font-size: 12px; font-weight: 600; color: var(--text);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 6px;
+  }
+  .badge-pill::before { content: '✓'; color: var(--green); font-size: 14px; }
+  .badge-top { top: 20px; left: 20px; }
+  .badge-right { top: 60px; right: -20px; }
+  .trust { background: var(--dark); padding: 48px 32px; }
+  .trust-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; text-align: center; }
+  .trust-num { font-size: 36px; font-weight: 700; color: var(--green); letter-spacing: -1px; margin-bottom: 6px; }
+  .trust-label { font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.4; }
+  .section { padding: 120px 32px; max-width: 1200px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 20px; text-align: center; }
+  .section-title { font-size: clamp(32px, 5vw, 52px); font-weight: 700; line-height: 1.1; letter-spacing: -1px; color: var(--text); margin-bottom: 60px; text-align: center; }
+  .section-title .accent { color: var(--green); }
+  
+  /* CAROUSEL */
+  .carousel-container { position: relative; overflow: hidden; }
+  .carousel-track { 
+    display: flex; gap: 32px; 
+    scroll-behavior: smooth; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; padding-bottom: 20px;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .carousel-track::-webkit-scrollbar { display: none; }
+  .carousel-card {
+    flex: 0 0 calc(50% - 16px); scroll-snap-align: start;
+    background: #fff; border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px; display: flex; flex-direction: column; gap: 24px;
+    min-height: 480px;
+  }
+  .card-header { display: flex; flex-direction: column; gap: 12px; }
+  .card-time { 
+    font-size: 11px; font-weight: 700; color: var(--green); 
+    text-transform: uppercase; letter-spacing: 1.5px;
+    background: rgba(34,197,94,0.08); padding: 6px 12px; 
+    border-radius: 20px; display: inline-flex; align-self: flex-start;
+  }
+  .card-heading { 
+    font-size: clamp(22px, 3vw, 32px); font-weight: 700; 
+    line-height: 1.2; letter-spacing: -0.5px; color: var(--text);
+  }
+  .card-desc { font-size: 15px; color: var(--muted); line-height: 1.65; }
+  .card-visual { 
+    flex: 1; background: var(--bg); border: 1px solid var(--border); 
+    border-radius: 12px; padding: 24px; display: flex; 
+    align-items: center; justify-content: center;
+  }
+  .carousel-nav {
+    display: flex; justify-content: center; gap: 12px; margin-top: 32px;
+  }
+  .nav-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--border);
+    border: none; cursor: pointer; transition: all 200ms; padding: 0;
+  }
+  .nav-dot.active { background: var(--green); width: 32px; border-radius: 5px; }
+  .nav-dot:hover { background: var(--muted); }
+  .mini-chat { display: flex; flex-direction: column; gap: 12px; }
+  .bubble { background: #f5f5f5; padding: 12px 16px; border-radius: 12px; font-size: 14px; color: var(--text); max-width: 420px; line-height: 1.5; }
+  .bubble.out { background: #DCF8C6; align-self: flex-end; }
+  .pill { display: inline-block; background: rgba(34,197,94,0.1); color: var(--green); padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-top: 8px; }
+  .stat-box { background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.15); border-radius: 12px; padding: 32px; margin-top: 20px; }
+  .stat-big { font-size: 48px; font-weight: 700; color: var(--text); letter-spacing: -1.5px; margin-bottom: 8px; }
+  .stat-label { font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .tech { background: var(--dark); padding: 120px 32px; }
+  .tech .eyebrow { color: var(--green); }
+  .tech .section-title { color: #fff; }
+  .tech-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; }
+  .tech-item { background: rgba(255,255,255,0.02); padding: 28px; }
+  .tech-layer { font-size: 11px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .tech-name { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .tech-detail { font-size: 13px; color: rgba(255,255,255,0.5); line-height: 1.5; }
+  .final-cta { padding: 120px 32px; text-align: center; }
+  .final-cta h2 { font-size: clamp(32px, 5vw, 52px); font-weight: 700; line-height: 1.1; letter-spacing: -1px; margin-bottom: 20px; }
+  .final-cta p { font-size: 18px; color: var(--muted); margin-bottom: 40px; }
+  footer { border-top: 1px solid var(--border); padding: 32px; display: flex; justify-content: space-between; align-items: center; }
+  footer p { font-size: 14px; color: var(--muted); }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+  .wa-icon { width: 18px; height: 18px; fill: currentColor; }
+  @media (max-width: 768px) { 
+    nav { padding: 0 20px; height: 52px; } 
+    .logo { font-size: 18px; }
+    .nav-links { display: none; } 
+    .nav-cta { font-size: 13px; padding: 7px 14px; }
+    
+    .hero { 
+      grid-template-columns: 1fr; padding: 100px 20px 60px; 
+      gap: 32px; text-align: left;
+    } 
+    .hero-content { order: 1; }
+    .hero-visual { order: 2; margin-top: 20px; }
+    .label { font-size: 12px; }
+    h1 { font-size: 36px; letter-spacing: -0.8px; }
+    .subhead { max-width: 100%; font-size: 16px; }
+    .cta-row { flex-direction: column; align-items: stretch; }
+    .btn { width: 100%; justify-content: center; padding: 14px 24px; }
+    .btn-ghost { order: 2; }
+    
+    .desktop-mock { max-width: 100%; }
+    .phone-mock { 
+      width: 180px; bottom: -20px; right: 10px;
+    }
+    .badge-pill { font-size: 11px; padding: 6px 10px; }
+    .badge-top { top: 10px; left: 10px; }
+    .badge-right { top: 40px; right: -10px; }
+    
+    .trust { padding: 32px 20px; }
+    .trust-grid { grid-template-columns: 1fr 1fr; gap: 24px; } 
+    .trust-num { font-size: 28px; }
+    .trust-label { font-size: 12px; }
+    
+    .section { padding: 60px 20px; }
+    .eyebrow { font-size: 11px; }
+    .section-title { font-size: 32px; margin-bottom: 40px; }
+    
+    .carousel-track { gap: 16px; }
+    .carousel-card { 
+      flex: 0 0 90%; padding: 28px; min-height: 400px;
+    }
+    .card-time { font-size: 10px; }
+    .card-heading { font-size: 22px; }
+    .card-desc { font-size: 14px; }
+    .stat-big { font-size: 36px; }
+    .stat-label { font-size: 14px; }
+    .carousel-nav { margin-top: 24px; gap: 8px; }
+    .nav-dot { width: 8px; height: 8px; }
+    .nav-dot.active { width: 24px; }
+    
+    .tech { padding: 60px 20px; }
+    .tech-grid { grid-template-columns: 1fr; gap: 1px; }
+    .tech-item { padding: 24px; }
+    
+    .final-cta { padding: 60px 20px; }
+    .final-cta h2 { font-size: 32px; }
+    .final-cta p { font-size: 16px; }
+    .final-cta .btn { font-size: 15px; padding: 14px 28px; width: 100%; }
+    
+    footer { 
+      flex-direction: column; gap: 16px; text-align: center; 
+      padding: 24px 20px;
+    }
+    footer p { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">ntally</div>
+  <div class="nav-links">
+    <a href="#impact">Impact</a>
+    <a href="#how">How it works</a>
+    <a href="#tech">Tech</a>
+  </div>
+  <a href="https://wa.me/2348130928887" class="nav-cta">
+    <svg class="wa-icon" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.5 2a9.5 9.5 0 100 19 9.5 9.5 0 000-19zM0 11.5C0 5.149 5.149 0 11.5 0S23 5.149 23 11.5 17.851 23 11.5 23a11.47 11.47 0 01-5.5-1.4L0 23l1.4-6A11.47 11.47 0 010 11.5z"/></svg>
+    Try Ntally
+  </a>
+</nav>
+<section class="hero">
+  <div class="hero-content">
+    <div class="label">WhatsApp commerce for small businesses</div>
+    <h1>Run your shop<br>right on <span class="accent">WhatsApp.</span></h1>
+    <p class="subhead">Keep shop records, track sales, and take orders directly through chat. No complicated apps, just message Ntally to get started.</p>
+    <div class="cta-row">
+      <a href="https://wa.me/2348130928887" class="btn btn-primary">
+        <svg class="wa-icon" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.5 2a9.5 9.5 0 100 19 9.5 9.5 0 000-19zM0 11.5C0 5.149 5.149 0 11.5 0S23 5.149 23 11.5 17.851 23 11.5 23a11.47 11.47 0 01-5.5-1.4L0 23l1.4-6A11.47 11.47 0 010 11.5z"/></svg>
+        Get Started on WhatsApp
+      </a>
+      <a href="#impact" class="btn btn-ghost">How it works</a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="badge-pill badge-top">+15 Starter Products</div>
+    <div class="badge-pill badge-right">Mahispro Store</div>
+    <img src="desktop-screenshot.png" alt="Ntally desktop view" class="desktop-mock">
+    <img src="phone-screenshot.png" alt="Ntally on WhatsApp" class="phone-mock">
+  </div>
+</section>
+<div class="trust">
+  <div class="trust-grid">
+    <div><div class="trust-num">₦0</div><div class="trust-label">Platform cost. WhatsApp in-window replies are free.</div></div>
+    <div><div class="trust-num">167+</div><div class="trust-label">Automated tests passing</div></div>
+    <div><div class="trust-num">3 steps</div><div class="trust-label">From first message to live ledger</div></div>
+    <div><div class="trust-num">4 langs</div><div class="trust-label">English, Pidgin, Yoruba, Hausa</div></div>
+  </div>
+</div>
+<section class="section" id="impact">
+  <p class="eyebrow">What the agent does</p>
+  <h2 class="section-title">A day with Ntally.<br>What happens <span class="accent">without asking.</span></h2>
+
+  <div class="carousel-container">
+    <div class="carousel-track" id="carouselTrack">
+      
+      <div class="carousel-card">
+        <div class="card-header">
+          <span class="card-time">9:00 AM / First message</span>
+          <h3 class="card-heading">Any trader onboards in 2 minutes. No app. No form.</h3>
+          <p class="card-desc">The agent asks three questions: name, shop name, market location. It then seeds 15 starter products and the trader is live.</p>
+        </div>
+        <div class="card-visual">
+          <div class="mini-chat">
+            <div class="bubble">Hi</div>
+            <div class="bubble out">Welcome to Ntally! What is your name?</div>
+            <div class="bubble">Mutiu Aliyy</div>
+            <div class="bubble out">What is your shop name?</div>
+            <div class="bubble">Mahispro Store</div>
+            <div class="bubble out">You are all set. 15 starter products loaded.<span class="pill">Menu</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="card-header">
+          <span class="card-time">Throughout the day / Sales</span>
+          <h3 class="card-heading">Every sale logged in seconds. Stock deducts itself.</h3>
+          <p class="card-desc">The agent presents the product list as a tap menu. The trader picks the item, selects a quantity, confirms cash or credit. No typing. No calculation.</p>
+        </div>
+        <div class="card-visual">
+          <div class="stat-box">
+            <div class="stat-big">2 taps</div>
+            <div class="stat-label">Pick product. Pick quantity. Done. Voice notes also work: "Sold 2 paints of rice for Mama Nkechi on credit" and the agent parses everything.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="card-header">
+          <span class="card-time">When stock runs low / Alert</span>
+          <h3 class="card-heading">The agent notices before the trader does.</h3>
+          <p class="card-desc">When a sale drops stock below the alert threshold, Ntally immediately sends a separate WhatsApp message with a ready-to-forward supplier restock draft.</p>
+        </div>
+        <div class="card-visual">
+          <div class="stat-box">
+            <div class="stat-big">0 stockouts</div>
+            <div class="stat-label">Proactive alerts fire once per threshold crossing. The agent resets the flag when stock is replenished so it never spams.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="card-header">
+          <span class="card-time">Credit sales / Owo mi</span>
+          <h3 class="card-heading">Debts are logged, tracked, and followed up automatically.</h3>
+          <p class="card-desc">The agent collects the debtor phone during the sale. When the trader wants to follow up, one tap generates a culturally respectful reminder in Yoruba, Hausa, Pidgin, or English.</p>
+        </div>
+        <div class="card-visual">
+          <div class="mini-chat">
+            <div class="bubble out">Mama Bola owes N14,500 since Tuesday. Remind her?</div>
+            <div class="bubble"><span class="pill">Remind in Yoruba</span></div>
+            <div class="bubble out">Eku irole Mama Bola, N14,500 lo ku...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="card-header">
+          <span class="card-time">19:30 / Closing time</span>
+          <h3 class="card-heading">The agent closes the books and explains what it found.</h3>
+          <p class="card-desc">At the trader configured closing time, Ntally sends a plain-language summary: revenue, expenses, real profit, top seller, low stock items, and outstanding credit.</p>
+        </div>
+        <div class="card-visual">
+          <div class="stat-box">
+            <div class="stat-big">19:30</div>
+            <div class="stat-label">WAT daily brief, auto-sent when the merchant was active that day.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="carousel-nav">
+    <button class="nav-dot active" onclick="scrollToCard(0)"></button>
+    <button class="nav-dot" onclick="scrollToCard(1)"></button>
+    <button class="nav-dot" onclick="scrollToCard(2)"></button>
+    <button class="nav-dot" onclick="scrollToCard(3)"></button>
+    <button class="nav-dot" onclick="scrollToCard(4)"></button>
+  </div>
+</section>
+
+<script>
+function scrollToCard(index) {
+  const track = document.getElementById('carouselTrack');
+  const cards = track.children;
+  if (cards[index]) {
+    cards[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+  }
+  document.querySelectorAll('.nav-dot').forEach((dot, i) => {
+    dot.classList.toggle('active', i === index);
+  });
+}
+
+const track = document.getElementById('carouselTrack');
+let isScrolling;
+track.addEventListener('scroll', () => {
+  clearTimeout(isScrolling);
+  isScrolling = setTimeout(() => {
+    const scrollLeft = track.scrollLeft;
+    const cardWidth = track.children[0].offsetWidth + 32;
+    const index = Math.round(scrollLeft / cardWidth);
+    document.querySelectorAll('.nav-dot').forEach((dot, i) => {
+      dot.classList.toggle('active', i === index);
+    });
+  }, 100);
+});
+</script>
+<div class="tech" id="tech">
+  <p class="eyebrow">Technology</p>
+  <h2 class="section-title">Built on free infrastructure.<br>Production quality.</h2>
+  <div class="tech-grid">
+    <div class="tech-item"><div class="tech-layer">Runtime</div><div class="tech-name">Node.js</div><div class="tech-detail">Fastify, TypeScript, ESM, Zod</div></div>
+    <div class="tech-item"><div class="tech-layer">Database</div><div class="tech-name">SQLite + Supabase</div><div class="tech-detail">Same interface. Local or cloud.</div></div>
+    <div class="tech-item"><div class="tech-layer">AI primary</div><div class="tech-name">Google Gemini</div><div class="tech-detail">Tool calling, voice transcription</div></div>
+    <div class="tech-item"><div class="tech-layer">AI fallback</div><div class="tech-name">Qwen</div><div class="tech-detail">Auto-fallback when quota hit</div></div>
+    <div class="tech-item"><div class="tech-layer">Messaging</div><div class="tech-name">Meta Cloud API</div><div class="tech-detail">Native buttons, list pickers, voice</div></div>
+    <div class="tech-item"><div class="tech-layer">Hosting</div><div class="tech-name">Render</div><div class="tech-detail">Free tier, auto-deploy from GitHub</div></div>
+    <div class="tech-item"><div class="tech-layer">Coding agent</div><div class="tech-name">Amazon Kiro</div><div class="tech-detail">Requirements to 167 tests</div></div>
+    <div class="tech-item"><div class="tech-layer">Tests</div><div class="tech-name">Vitest</div><div class="tech-detail">167 passing, both DB drivers</div></div>
+  </div>
+</div>
+<section class="final-cta">
+  <h2>Ready to try Ntally?</h2>
+  <p>Message the bot from your WhatsApp. Onboarding takes under 2 minutes.</p>
+  <a href="https://wa.me/2348130928887" class="btn btn-primary" style="font-size:16px;padding:14px 32px;">
+    <svg class="wa-icon" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.5 2a9.5 9.5 0 100 19 9.5 9.5 0 000-19zM0 11.5C0 5.149 5.149 0 11.5 0S23 5.149 23 11.5 17.851 23 11.5 23a11.47 11.47 0 01-5.5-1.4L0 23l1.4-6A11.47 11.47 0 010 11.5z"/></svg>
+    Open on WhatsApp
+  </a>
+</section>
+<footer>
+  <p>Ntally. Track. Manage. Grow.</p>
+  <p>+234 813 092 8887 · <a href="https://github.com/mahis-pro/ntally">GitHub</a></p>
+</footer>
+</body>
+</html>
