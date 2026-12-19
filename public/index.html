@@ -46,14 +46,8 @@
     width: 240px; border-radius: 24px;
     box-shadow: 0 30px 80px rgba(0,0,0,0.2), 0 8px 24px rgba(0,0,0,0.12);
   }
-  .badge-pill {
-    position: absolute; background: #fff; padding: 8px 14px; border-radius: 20px;
-    font-size: 12px; font-weight: 600; color: var(--text);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 6px;
-  }
-  .badge-pill::before { content: 'âœ“'; color: var(--green); font-size: 14px; }
-  .badge-top { top: 20px; left: 20px; }
-  .badge-right { top: 60px; right: -20px; }
+.badge-pill::before { content: 'âœ“'; color: var(--green); font-size: 14px; }
+.badge-right { top: 60px; right: -20px; }
   .trust { background: var(--dark); padding: 48px 32px; }
   .trust-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; text-align: center; }
   .trust-num { font-size: 36px; font-weight: 700; color: var(--green); letter-spacing: -1px; margin-bottom: 6px; }
@@ -149,12 +143,7 @@
     .desktop-mock { max-width: 100%; }
     .phone-mock { 
       width: 180px; bottom: -20px; right: 10px;
-    }
-    .badge-pill { font-size: 11px; padding: 6px 10px; }
-    .badge-top { top: 10px; left: 10px; }
-    .badge-right { top: 40px; right: -10px; }
-    
-    .trust { padding: 32px 20px; }
+    }.trust { padding: 32px 20px; }
     .trust-grid { grid-template-columns: 1fr 1fr; gap: 24px; } 
     .trust-num { font-size: 28px; }
     .trust-label { font-size: 12px; }
@@ -219,10 +208,7 @@
       <a href="#impact" class="btn btn-ghost">How it works</a>
     </div>
   </div>
-  <div class="hero-visual">
-    <div class="badge-pill badge-top">+15 Starter Products</div>
-    <div class="badge-pill badge-right">Mahispro Store</div>
-    <img src="desktop-screenshot.png" alt="Ntally desktop view" class="desktop-mock">
+  <div class="hero-visual"><img src="desktop-screenshot.png" alt="Ntally desktop view" class="desktop-mock">
     <img src="phone-screenshot.png" alt="Ntally on WhatsApp" class="phone-mock">
   </div>
 </section>
